@@ -1392,17 +1392,216 @@ def create_requests_board():
               session['user_id'], datetime.now().isoformat(), datetime.now().isoformat()))
         board_id = cursor.lastrowid
         
-        # Илова кардани колонкаҳои стандартӣ
-        default_columns = ['Нав', 'Дар кор', 'Анҷом', 'Бекор']
-        default_colors = ['#3b82f6', '#f59e0b', '#22c55e', '#ef4444']
-        for i, col in enumerate(default_columns):
+        # Гирифтани колонкаҳои стандартӣ аз ҷадвали танзимоти умумӣ
+        _ensure_default_columns_table(conn)
+        default_rows = conn.execute(
+            'SELECT title, color FROM requests_default_columns ORDER BY order_index ASC, id ASC'
+        ).fetchall()
+        
+        for i, row in enumerate(default_rows):
             conn.execute('''
                 INSERT INTO requests_columns (board_id, title, color, order_index, created_date)
                 VALUES (?, ?, ?, ?, ?)
-            ''', (board_id, col, default_colors[i], i, datetime.now().isoformat()))
+            ''', (board_id, row['title'], row['color'] or '#3b82f6', i, datetime.now().isoformat()))
         
         conn.commit()
         return jsonify({'success': True, 'id': board_id})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    finally:
+        conn.close()
+
+
+# ================ DEFAULT COLUMNS API ================
+
+DEFAULT_COLUMNS_INITIAL = [
+    ('Кофт',         '#3b82f6'),
+    ('Занг',         '#0ea5e9'),
+    ('Навист',       '#06b6d4'),
+    ('Рози не',      '#ef4444'),
+    ('Рози',         '#22c55e'),
+    ('Омад',         '#10b981'),
+    ('Шартнома',     '#8b5cf6'),
+    ('Дид',          '#a855f7'),
+    ('Гуфту шунид',  '#ec4899'),
+    ('Баёна',        '#f59e0b'),
+    ('Нахарид',      '#dc2626'),
+    ('Харид',        '#16a34a'),
+]
+
+
+def _ensure_default_columns_table(conn):
+    """Сохтан ва пур кардани ибтидоии ҷадвали колонкаҳои стандартӣ"""
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS requests_default_columns (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            color TEXT DEFAULT '#3b82f6',
+            order_index INTEGER DEFAULT 0,
+            created_date TEXT
+        )
+    ''')
+    # Агар ҷадвал холӣ бошад, бо қиматҳои ибтидоӣ пур кунем
+    cnt = conn.execute('SELECT COUNT(*) as c FROM requests_default_columns').fetchone()
+    if cnt and cnt['c'] == 0:
+        for i, (title, color) in enumerate(DEFAULT_COLUMNS_INITIAL):
+            conn.execute('''
+                INSERT INTO requests_default_columns (title, color, order_index, created_date)
+                VALUES (?, ?, ?, ?)
+            ''', (title, color, i, datetime.now().isoformat()))
+        conn.commit()
+
+
+@app.route('/api/requests-default-columns', methods=['GET'])
+@login_required
+def get_default_columns():
+    """Гирифтани рӯйхати колонкаҳои стандартӣ"""
+    conn = get_db()
+    try:
+        _ensure_default_columns_table(conn)
+        rows = conn.execute(
+            'SELECT * FROM requests_default_columns ORDER BY order_index ASC, id ASC'
+        ).fetchall()
+        return jsonify([dict(r) for r in rows])
+    finally:
+        conn.close()
+
+
+@app.route('/api/requests-default-columns', methods=['POST'])
+@login_required
+def create_default_column():
+    """Илова кардани колонкаи стандартии нав (танҳо админ)"""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'error': 'Танҳо админ метавонад'}), 403
+    
+    data = request.json or {}
+    title = (data.get('title') or '').strip()
+    color = data.get('color') or '#3b82f6'
+    
+    if not title:
+        return jsonify({'success': False, 'error': 'Ном холӣ аст'}), 400
+    
+    conn = get_db()
+    try:
+        _ensure_default_columns_table(conn)
+        max_row = conn.execute(
+            'SELECT MAX(order_index) as m FROM requests_default_columns'
+        ).fetchone()
+        next_order = (max_row['m'] if max_row and max_row['m'] is not None else -1) + 1
+        
+        cursor = conn.execute('''
+            INSERT INTO requests_default_columns (title, color, order_index, created_date)
+            VALUES (?, ?, ?, ?)
+        ''', (title, color, next_order, datetime.now().isoformat()))
+        conn.commit()
+        return jsonify({'success': True, 'id': cursor.lastrowid})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    finally:
+        conn.close()
+
+
+@app.route('/api/requests-default-columns/<int:col_id>', methods=['PUT'])
+@login_required
+def update_default_column(col_id):
+    """Тағйир додани колонкаи стандартӣ (танҳо админ)"""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'error': 'Танҳо админ метавонад'}), 403
+    
+    data = request.json or {}
+    conn = get_db()
+    try:
+        _ensure_default_columns_table(conn)
+        existing = conn.execute(
+            'SELECT * FROM requests_default_columns WHERE id = ?', (col_id,)
+        ).fetchone()
+        if not existing:
+            return jsonify({'success': False, 'error': 'Не найден'}), 404
+        
+        new_title = data.get('title', existing['title'])
+        new_color = data.get('color', existing['color'])
+        new_order = data.get('order_index', existing['order_index'])
+        
+        conn.execute('''
+            UPDATE requests_default_columns 
+            SET title = ?, color = ?, order_index = ?
+            WHERE id = ?
+        ''', (new_title, new_color, new_order, col_id))
+        conn.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    finally:
+        conn.close()
+
+
+@app.route('/api/requests-default-columns/<int:col_id>', methods=['DELETE'])
+@login_required
+def delete_default_column(col_id):
+    """Нест кардани колонкаи стандартӣ (танҳо админ)"""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'error': 'Танҳо админ метавонад'}), 403
+    
+    conn = get_db()
+    try:
+        _ensure_default_columns_table(conn)
+        conn.execute('DELETE FROM requests_default_columns WHERE id = ?', (col_id,))
+        conn.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    finally:
+        conn.close()
+
+
+@app.route('/api/requests-default-columns/reorder', methods=['POST'])
+@login_required
+def reorder_default_columns():
+    """Сабт намудани тартиби нави колонкаҳои стандартӣ (танҳо админ)
+    Воридшавии: { ids: [id1, id2, ...] } - ба тартиби нав
+    """
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'error': 'Танҳо админ метавонад'}), 403
+    
+    data = request.json or {}
+    ids = data.get('ids', [])
+    if not isinstance(ids, list):
+        return jsonify({'success': False, 'error': 'ids бояд list бошад'}), 400
+    
+    conn = get_db()
+    try:
+        _ensure_default_columns_table(conn)
+        for i, cid in enumerate(ids):
+            conn.execute(
+                'UPDATE requests_default_columns SET order_index = ? WHERE id = ?',
+                (i, cid)
+            )
+        conn.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    finally:
+        conn.close()
+
+
+@app.route('/api/requests-default-columns/reset', methods=['POST'])
+@login_required
+def reset_default_columns():
+    """Бозсозӣ ба қиматҳои ибтидоӣ (танҳо админ)"""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'error': 'Танҳо админ метавонад'}), 403
+    
+    conn = get_db()
+    try:
+        _ensure_default_columns_table(conn)
+        conn.execute('DELETE FROM requests_default_columns')
+        for i, (title, color) in enumerate(DEFAULT_COLUMNS_INITIAL):
+            conn.execute('''
+                INSERT INTO requests_default_columns (title, color, order_index, created_date)
+                VALUES (?, ?, ?, ?)
+            ''', (title, color, i, datetime.now().isoformat()))
+        conn.commit()
+        return jsonify({'success': True})
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 400
     finally:

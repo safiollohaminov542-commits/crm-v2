@@ -819,7 +819,6 @@
         margin: auto;
         max-height: 92vh;
     }
-
     /* Дар ҳолати dark theme - input/select/textarea матни сафед бо background-и тираро */
     body.theme-dark input,
     body.theme-dark select,
@@ -1310,6 +1309,149 @@
         }
     }
 
+    /* ==================== OVERRIDES (бартарӣ нисбат ба base.html) ==================== */
+    /* Бовар ҳосил мекунем, ки ҳамаи модалҳои zayavka дар миёнаи экран мебошанд */
+    .kanban-wrapper ~ .modal,
+    body > .modal,
+    div.modal {
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 16px;
+    }
+
+    /* Махсусан барои Заявка ва Таҳрири заявка - қатъиян дар миёна */
+    #requestModal {
+        align-items: center !important;
+        justify-content: center !important;
+        padding: 16px !important;
+    }
+
+    #requestModal .modal-content,
+    #viewRequestModal .modal-content,
+    #boardModal .modal-content,
+    #boardSettingsModal .modal-content,
+    #columnModal .modal-content,
+    #selectBoardModal .modal-content {
+        margin: auto !important;
+        position: relative !important;
+        left: auto !important;
+        right: auto !important;
+        top: auto !important;
+        transform: none !important;
+    }
+
+    /* Дар экранҳои хурд низ ба миёна - бо bartarii baland */
+    @media (max-width: 768px) {
+        #requestModal .modal-content,
+        #viewRequestModal .modal-content,
+        #boardModal .modal-content,
+        #boardSettingsModal .modal-content,
+        #columnModal .modal-content,
+        #selectBoardModal .modal-content {
+            margin: auto !important;
+            width: 95% !important;
+        }
+    }
+
+    /* ==================== DEFAULT COLUMNS PANEL ==================== */
+    .default-col-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-sm);
+        padding: 6px 8px;
+        cursor: grab;
+        transition: var(--transition);
+    }
+
+    .default-col-row:hover {
+        border-color: var(--accent-blue);
+    }
+
+    .default-col-row.dragging {
+        opacity: 0.4;
+    }
+
+    .default-col-row.drag-over-top {
+        border-top: 2px solid var(--accent-blue);
+    }
+
+    .default-col-row.drag-over-bottom {
+        border-bottom: 2px solid var(--accent-blue);
+    }
+
+    .default-col-row .drag-handle {
+        color: var(--text-tertiary);
+        font-size: 11px;
+        cursor: grab;
+    }
+
+    .default-col-row .col-color-input {
+        width: 28px;
+        height: 24px;
+        border: 1px solid var(--border-color);
+        border-radius: 4px;
+        padding: 0;
+        cursor: pointer;
+        flex-shrink: 0;
+    }
+
+    .default-col-row .col-title-input {
+        flex: 1;
+        background: var(--bg-tertiary);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-sm);
+        padding: 4px 8px;
+        font-size: 12px;
+        color: var(--text-primary);
+        min-width: 0;
+    }
+
+    .default-col-row .col-title-input:focus {
+        outline: none;
+        border-color: var(--accent-blue);
+    }
+
+    .default-col-row .col-action-btn {
+        background: transparent;
+        border: none;
+        color: var(--text-tertiary);
+        cursor: pointer;
+        padding: 4px 6px;
+        border-radius: 4px;
+        font-size: 11px;
+        transition: var(--transition);
+    }
+
+    .default-col-row .col-action-btn:hover {
+        background: var(--bg-tertiary);
+    }
+
+    .default-col-row .col-action-btn.save {
+        color: var(--accent-green);
+    }
+
+    .default-col-row .col-action-btn.delete {
+        color: var(--accent-red);
+    }
+
+    .default-col-row .col-action-btn.save:hover {
+        background: rgba(34, 197, 94, 0.12);
+    }
+
+    .default-col-row .col-action-btn.delete:hover {
+        background: rgba(239, 68, 68, 0.12);
+    }
+
+    .default-col-row .col-readonly-badge {
+        font-size: 10px;
+        color: var(--text-tertiary);
+        font-style: italic;
+        padding: 2px 6px;
+    }
+
 </style>
 
 <div class="kanban-wrapper">
@@ -1527,6 +1669,34 @@
                 </select>
             </div>
             <hr style="margin: 15px 0; border: none; border-top: 1px solid var(--border-color);">
+            <!-- Колонкаҳои стандартӣ - барои хангоми сохтани доскаи нав -->
+            <div class="form-group" id="defaultColumnsSection" style="display:none;">
+                <label style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <span><i class="fas fa-th-list"></i> Колонкаҳои стандартӣ (барои доскаи нав)</span>
+                    <button type="button" class="btn-secondary btn-sm" id="toggleDefaultColumnsBtn" onclick="toggleDefaultColumnsPanel()">
+                        <i class="fas fa-cog"></i> Танзим
+                    </button>
+                </label>
+                <div id="defaultColumnsPanel" style="display:none; margin-top:10px; padding:12px; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--bg-tertiary);">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
+                        <small style="color:var(--text-secondary); font-size:11px;">
+                            <i class="fas fa-info-circle"></i> Ҳангоми сохтани доскаи нав, ин колонкаҳо автоматӣ илова мешаванд
+                        </small>
+                        <button type="button" class="btn-secondary btn-sm" onclick="resetDefaultColumns()" title="Бозгашт ба қиматҳои ибтидоӣ">
+                            <i class="fas fa-undo-alt"></i>
+                        </button>
+                    </div>
+                    <div id="defaultColumnsList" style="display:flex; flex-direction:column; gap:6px; max-height:300px; overflow-y:auto;"></div>
+                    <div style="display:flex; gap:6px; margin-top:10px;">
+                        <input type="text" id="newDefaultColumnTitle" placeholder="Номи колонкаи нав..." style="flex:1; padding:6px 10px; border:1px solid var(--border-color); border-radius:var(--radius-sm); background:var(--bg-secondary); color:var(--text-primary); font-size:12px;">
+                        <input type="color" id="newDefaultColumnColor" value="#3b82f6" style="width:36px; height:32px; border:1px solid var(--border-color); border-radius:var(--radius-sm); padding:0; cursor:pointer;">
+                        <button type="button" class="btn-primary btn-sm" onclick="addDefaultColumn()" style="white-space:nowrap;">
+                            <i class="fas fa-plus"></i> Илова
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <hr style="margin: 15px 0; border: none; border-top: 1px solid var(--border-color);" id="settingsHrBeforeDelete">
             <button class="btn-secondary" onclick="deleteCurrentBoard()" style="width: 100%; color: var(--accent-red);">
                 <i class="fas fa-trash-alt"></i> Доскаро нест кардан
             </button>
@@ -2607,7 +2777,250 @@ function showBoardSettings() {
         lightBtn.classList.toggle('active', !isDark);
         darkBtn.classList.toggle('active', isDark);
     }
+    
+    // Кисми "Колонкаҳои стандартӣ" - танҳо барои админ
+    const dcSection = document.getElementById('defaultColumnsSection');
+    const dcPanel = document.getElementById('defaultColumnsPanel');
+    if (dcSection) {
+        if (currentUserRole === 'admin') {
+            dcSection.style.display = 'block';
+            // Панелро бо клик кушодан, аввал пӯшида аст
+            if (dcPanel) dcPanel.style.display = 'none';
+        } else {
+            dcSection.style.display = 'none';
+        }
+    }
+    
     openModal('boardSettingsModal');
+}
+
+// ==================== DEFAULT COLUMNS (барои доскаи нав) ====================
+let defaultColumnsCache = [];
+let dcDragSrcId = null;
+
+async function toggleDefaultColumnsPanel() {
+    const panel = document.getElementById('defaultColumnsPanel');
+    if (!panel) return;
+    const isOpen = panel.style.display !== 'none';
+    if (isOpen) {
+        panel.style.display = 'none';
+    } else {
+        panel.style.display = 'block';
+        await loadDefaultColumns();
+    }
+}
+
+async function loadDefaultColumns() {
+    try {
+        const res = await fetch('/api/requests-default-columns');
+        if (!res.ok) throw new Error('Хатогии бор кардан');
+        defaultColumnsCache = await res.json();
+        renderDefaultColumnsList();
+    } catch (e) {
+        console.error(e);
+        showToast('Хатогии бор кардани колонкаҳои стандартӣ', 3000);
+    }
+}
+
+function renderDefaultColumnsList() {
+    const container = document.getElementById('defaultColumnsList');
+    if (!container) return;
+    
+    if (!defaultColumnsCache.length) {
+        container.innerHTML = '<div style="text-align:center; color:var(--text-tertiary); font-size:11px; padding:10px;">Колонкаҳо нестанд. Дар поён илова намоед.</div>';
+        return;
+    }
+    
+    container.innerHTML = defaultColumnsCache.map((col, idx) => `
+        <div class="default-col-row" draggable="true" data-id="${col.id}" data-idx="${idx}"
+             ondragstart="handleDcDragStart(event, ${col.id})"
+             ondragover="handleDcDragOver(event, ${col.id})"
+             ondragleave="handleDcDragLeave(event)"
+             ondrop="handleDcDrop(event, ${col.id})"
+             ondragend="handleDcDragEnd(event)">
+            <i class="fas fa-grip-vertical drag-handle" title="Кашед барои тартиб"></i>
+            <input type="color" class="col-color-input" value="${col.color || '#3b82f6'}" data-id="${col.id}" 
+                   onchange="updateDefaultColumnColor(${col.id}, this.value)" title="Ранг">
+            <input type="text" class="col-title-input" value="${escapeHtml(col.title)}" data-id="${col.id}" 
+                   onkeydown="if(event.key==='Enter'){this.blur();}"
+                   onchange="updateDefaultColumnTitle(${col.id}, this.value)">
+            <button type="button" class="col-action-btn delete" onclick="removeDefaultColumn(${col.id})" title="Нест кардан">
+                <i class="fas fa-trash"></i>
+            </button>
+        </div>
+    `).join('');
+}
+
+async function addDefaultColumn() {
+    const titleInp = document.getElementById('newDefaultColumnTitle');
+    const colorInp = document.getElementById('newDefaultColumnColor');
+    const title = (titleInp.value || '').trim();
+    const color = colorInp.value || '#3b82f6';
+    
+    if (!title) {
+        showToast('Ном холӣ аст', 2000);
+        titleInp.focus();
+        return;
+    }
+    
+    try {
+        const res = await fetch('/api/requests-default-columns', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({title, color})
+        });
+        const result = await res.json();
+        if (!res.ok || !result.success) {
+            throw new Error(result.error || 'Хатогӣ');
+        }
+        titleInp.value = '';
+        colorInp.value = '#3b82f6';
+        await loadDefaultColumns();
+        showToast('Колонкаи стандартӣ илова шуд');
+    } catch (e) {
+        console.error(e);
+        showToast('Хатогӣ: ' + (e.message || ''), 3000);
+    }
+}
+
+async function updateDefaultColumnTitle(id, newTitle) {
+    const trimmed = (newTitle || '').trim();
+    if (!trimmed) {
+        await loadDefaultColumns();
+        return;
+    }
+    try {
+        const res = await fetch(`/api/requests-default-columns/${id}`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({title: trimmed})
+        });
+        if (!res.ok) throw new Error('Хатогӣ');
+        // Cache update
+        const it = defaultColumnsCache.find(c => c.id === id);
+        if (it) it.title = trimmed;
+        showToast('Сабт шуд');
+    } catch (e) {
+        showToast('Хатогии сабт', 2500);
+    }
+}
+
+async function updateDefaultColumnColor(id, newColor) {
+    try {
+        const res = await fetch(`/api/requests-default-columns/${id}`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({color: newColor})
+        });
+        if (!res.ok) throw new Error('Хатогӣ');
+        const it = defaultColumnsCache.find(c => c.id === id);
+        if (it) it.color = newColor;
+    } catch (e) {
+        showToast('Хатогии сабти ранг', 2500);
+    }
+}
+
+async function removeDefaultColumn(id) {
+    if (!confirm('Колонкаро аз стандарт нест кардан?')) return;
+    try {
+        const res = await fetch(`/api/requests-default-columns/${id}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Хатогӣ');
+        await loadDefaultColumns();
+        showToast('Нест шуд');
+    } catch (e) {
+        showToast('Хатогии нест кардан', 2500);
+    }
+}
+
+async function resetDefaultColumns() {
+    if (!confirm('Колонкаҳои стандартиро ба ҳолати ибтидоӣ баргардонем?')) return;
+    try {
+        const res = await fetch('/api/requests-default-columns/reset', { method: 'POST' });
+        if (!res.ok) throw new Error('Хатогӣ');
+        await loadDefaultColumns();
+        showToast('Ба ҳолати ибтидоӣ баргардонида шуд');
+    } catch (e) {
+        showToast('Хатогӣ', 2500);
+    }
+}
+
+// Drag & Drop barои тартиби колонкаҳои стандартӣ
+function handleDcDragStart(e, id) {
+    dcDragSrcId = id;
+    const row = e.currentTarget;
+    row.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(id));
+}
+
+function handleDcDragOver(e, id) {
+    e.preventDefault();
+    const row = e.currentTarget;
+    if (dcDragSrcId === null || dcDragSrcId === id) return;
+    
+    const rect = row.getBoundingClientRect();
+    const isTop = e.clientY < rect.top + rect.height / 2;
+    
+    document.querySelectorAll('.default-col-row').forEach(r => 
+        r.classList.remove('drag-over-top', 'drag-over-bottom'));
+    
+    row.classList.add(isTop ? 'drag-over-top' : 'drag-over-bottom');
+}
+
+function handleDcDragLeave(e) {
+    // Не пок мекунем дар ин ҷо, чун дар оригинал хатои blink дорад
+}
+
+async function handleDcDrop(e, targetId) {
+    e.preventDefault();
+    document.querySelectorAll('.default-col-row').forEach(r => 
+        r.classList.remove('drag-over-top', 'drag-over-bottom', 'dragging'));
+    
+    if (dcDragSrcId === null || dcDragSrcId === targetId) {
+        dcDragSrcId = null;
+        return;
+    }
+    
+    const row = e.currentTarget;
+    const rect = row.getBoundingClientRect();
+    const isTop = e.clientY < rect.top + rect.height / 2;
+    
+    // Аз cache - тартиби нав
+    const sourceIdx = defaultColumnsCache.findIndex(c => c.id === dcDragSrcId);
+    let targetIdx = defaultColumnsCache.findIndex(c => c.id === targetId);
+    if (sourceIdx === -1 || targetIdx === -1) return;
+    
+    const [moved] = defaultColumnsCache.splice(sourceIdx, 1);
+    // Аз нав targetIdx-ро ҳисоб кунем (агар sourceIdx < targetIdx, дар каҳ ҷобаҷошавӣ)
+    targetIdx = defaultColumnsCache.findIndex(c => c.id === targetId);
+    if (!isTop) targetIdx += 1;
+    defaultColumnsCache.splice(targetIdx, 0, moved);
+    
+    dcDragSrcId = null;
+    
+    // Render фавран барои UX
+    renderDefaultColumnsList();
+    
+    // Сабти тартиб ба сервер
+    const ids = defaultColumnsCache.map(c => c.id);
+    try {
+        const res = await fetch('/api/requests-default-columns/reorder', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ids})
+        });
+        if (!res.ok) throw new Error('Хатогӣ');
+        showToast('Тартиб сабт шуд');
+    } catch (e) {
+        showToast('Хатогии сабти тартиб', 2500);
+        await loadDefaultColumns();
+    }
+}
+
+function handleDcDragEnd(e) {
+    document.querySelectorAll('.default-col-row').forEach(r => 
+        r.classList.remove('drag-over-top', 'drag-over-bottom', 'dragging'));
+    dcDragSrcId = null;
 }
 
 function showAddColumnModal() {
