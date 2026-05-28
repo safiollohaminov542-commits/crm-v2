@@ -407,6 +407,8 @@
     .column-actions {
         display: flex;
         gap: 10px;
+        align-items: center;
+        position: relative;
     }
 
     .column-actions i {
@@ -418,6 +420,106 @@
 
     .column-actions i:hover {
         color: var(--accent-blue);
+    }
+
+    /* ==================== COLUMN MENU (3 dots) ==================== */
+    .column-menu-wrapper {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+    }
+
+    .column-menu-trigger {
+        cursor: pointer;
+        color: var(--text-secondary);
+        font-size: 13px;
+        padding: 4px 6px;
+        border-radius: var(--radius-sm);
+        transition: var(--transition);
+        background: transparent;
+        border: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .column-menu-trigger:hover {
+        background: var(--bg-tertiary);
+        color: var(--accent-blue);
+    }
+
+    .column-menu-dropdown {
+        display: none;
+        position: absolute;
+        top: calc(100% + 6px);
+        right: 0;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-xl);
+        min-width: 180px;
+        z-index: 100;
+        overflow: hidden;
+        animation: menuSlideIn 0.15s ease;
+    }
+
+    .column-menu-dropdown.show {
+        display: block;
+    }
+
+    @keyframes menuSlideIn {
+        from { opacity: 0; transform: translateY(-4px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .column-menu-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 14px;
+        font-size: 12px;
+        color: var(--text-primary);
+        cursor: pointer;
+        transition: var(--transition);
+        border: none;
+        background: transparent;
+        width: 100%;
+        text-align: left;
+        font-family: inherit;
+    }
+
+    .column-menu-item:hover {
+        background: var(--bg-tertiary);
+        color: var(--accent-blue);
+    }
+
+    .column-menu-item i {
+        width: 14px;
+        font-size: 12px;
+        color: var(--text-secondary);
+    }
+
+    .column-menu-item:hover i {
+        color: var(--accent-blue);
+    }
+
+    .column-menu-item.danger {
+        color: var(--accent-red);
+    }
+
+    .column-menu-item.danger i {
+        color: var(--accent-red);
+    }
+
+    .column-menu-item.danger:hover {
+        background: rgba(239, 68, 68, 0.1);
+        color: var(--accent-red);
+    }
+
+    .column-menu-divider {
+        height: 1px;
+        background: var(--border-color);
+        margin: 4px 0;
     }
 
     /* Cards Container */
@@ -700,7 +802,7 @@
 
     .modal-content {
         background: var(--bg-secondary);
-        margin: 0 auto;
+        margin: auto;
         border-radius: var(--radius-xl);
         width: 90%;
         max-width: 700px;
@@ -710,6 +812,45 @@
         border: 1px solid var(--border-color);
         animation: modalSlideIn 0.25s ease;
         position: relative;
+    }
+
+    /* Modal-и Заявка / Таҳрири заявка дар миёнаи экран */
+    #requestModal .modal-content {
+        margin: auto;
+        max-height: 92vh;
+    }
+
+    /* Дар ҳолати dark theme - input/select/textarea матни сафед бо background-и тираро */
+    body.theme-dark input,
+    body.theme-dark select,
+    body.theme-dark textarea,
+    body.theme-dark .form-group input,
+    body.theme-dark .form-group select,
+    body.theme-dark .form-group textarea,
+    body.theme-dark .filter-group input,
+    body.theme-dark .filter-group select {
+        color: var(--text-primary) !important;
+        background-color: var(--bg-tertiary) !important;
+        -webkit-text-fill-color: var(--text-primary) !important;
+        caret-color: var(--accent-blue);
+    }
+
+    body.theme-dark input::placeholder,
+    body.theme-dark textarea::placeholder {
+        color: var(--text-tertiary) !important;
+        opacity: 1;
+    }
+
+    /* Autofill дар Chrome - сафедии background-ро мукобила мекунем */
+    body.theme-dark input:-webkit-autofill,
+    body.theme-dark input:-webkit-autofill:hover,
+    body.theme-dark input:-webkit-autofill:focus,
+    body.theme-dark textarea:-webkit-autofill,
+    body.theme-dark select:-webkit-autofill {
+        -webkit-text-fill-color: var(--text-primary) !important;
+        -webkit-box-shadow: 0 0 0 1000px var(--bg-tertiary) inset !important;
+        caret-color: var(--text-primary) !important;
+        transition: background-color 5000s ease-in-out 0s;
     }
 
     .modal-large {
@@ -1722,8 +1863,29 @@ function renderKanbanBoard() {
                     <span class="column-badge">${allRequests.filter(r => r.column_id === col.id).length}</span>
                 </div>
                 <div class="column-actions">
-                    <i class="fas fa-edit" onclick="event.stopPropagation(); editColumn(${col.id})" title="Таҳрир"></i>
-                    <i class="fas fa-trash-alt" onclick="event.stopPropagation(); deleteColumn(${col.id})" title="Нест кардан" style="color: var(--accent-red);"></i>
+                    <div class="column-menu-wrapper" data-col-id="${col.id}">
+                        <button type="button" class="column-menu-trigger" onclick="event.stopPropagation(); toggleColumnMenu(${col.id})" title="Амалҳо">
+                            <i class="fas fa-ellipsis-v"></i>
+                        </button>
+                        <div class="column-menu-dropdown" id="colMenu_${col.id}">
+                            <button type="button" class="column-menu-item" onclick="event.stopPropagation(); closeAllColumnMenus(); editColumn(${col.id})">
+                                <i class="fas fa-edit"></i> Таҳрир
+                            </button>
+                            <button type="button" class="column-menu-item" onclick="event.stopPropagation(); copyColumnRequests(${col.id})">
+                                <i class="fas fa-copy"></i> Копировать
+                            </button>
+                            <button type="button" class="column-menu-item" onclick="event.stopPropagation(); pasteColumnRequests(${col.id})">
+                                <i class="fas fa-paste"></i> Вставить
+                            </button>
+                            <button type="button" class="column-menu-item" onclick="event.stopPropagation(); closeAllColumnMenus(); exportColumnExcel(${col.id})">
+                                <i class="fas fa-file-excel"></i> Экспорт ба Excel
+                            </button>
+                            <div class="column-menu-divider"></div>
+                            <button type="button" class="column-menu-item danger" onclick="event.stopPropagation(); closeAllColumnMenus(); deleteColumn(${col.id})">
+                                <i class="fas fa-trash-alt"></i> Удалить
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="cards-container" data-column-id="${col.id}"
@@ -2621,6 +2783,135 @@ function exportBoard() {
     const typeFilter = document.getElementById('typeFilter').value;
     const authorFilter = document.getElementById('authorFilter').value;
     window.location.href = `/api/requests-export/excel?board_id=${currentBoardId}&date_filter=${dateFilter}&type_filter=${typeFilter}&author_filter=${authorFilter}`;
+}
+
+// ==================== COLUMN MENU (3 dots): Copy / Paste / Export / Delete ====================
+const COLUMN_CLIPBOARD_KEY = 'kanban_column_clipboard_v1';
+
+function toggleColumnMenu(colId) {
+    const menu = document.getElementById(`colMenu_${colId}`);
+    if (!menu) return;
+    const isOpen = menu.classList.contains('show');
+    closeAllColumnMenus();
+    if (!isOpen) {
+        menu.classList.add('show');
+    }
+}
+
+function closeAllColumnMenus() {
+    document.querySelectorAll('.column-menu-dropdown.show').forEach(m => m.classList.remove('show'));
+}
+
+// Дар берунаш зер кардан - меню баста шавад
+document.addEventListener('click', (e) => {
+    if (!e.target.closest('.column-menu-wrapper')) {
+        closeAllColumnMenus();
+    }
+});
+
+// Esc - бастани меню
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllColumnMenus();
+});
+
+function copyColumnRequests(colId) {
+    closeAllColumnMenus();
+    const col = allColumns.find(c => c.id === colId);
+    const cardsInCol = allRequests.filter(r => r.column_id === colId);
+    
+    if (!cardsInCol.length) {
+        showToast('Дар ин колонка заявка нест', 2500);
+        return;
+    }
+    
+    // Барои хар як заявка - ҳамаи майдонҳои зарурӣ
+    const items = cardsInCol.map(r => ({
+        property_type: r.property_type,
+        address: r.address,
+        area: r.area,
+        rooms: r.rooms,
+        windows: r.windows,
+        floor: r.floor,
+        total_floors: r.total_floors,
+        total_price: r.total_price,
+        price_per_m2: r.price_per_m2,
+        phone: r.phone,
+        client_name: r.client_name,
+        comment: r.comment || '',
+        executor_id: r.executor_id,
+        executor_name: r.executor_name || '',
+        files: r.files ? (typeof r.files === 'string' ? JSON.parse(r.files) : r.files) : []
+    }));
+    
+    const payload = {
+        version: 1,
+        copied_at: new Date().toISOString(),
+        source_board_id: currentBoardId,
+        source_column_id: colId,
+        source_column_title: col ? col.title : '',
+        count: items.length,
+        items: items
+    };
+    
+    try {
+        localStorage.setItem(COLUMN_CLIPBOARD_KEY, JSON.stringify(payload));
+        showToast(`${items.length} заявка нусхабардорӣ шуд (Копировать)`, 2500);
+    } catch (e) {
+        console.error(e);
+        showToast('Хатогӣ ҳангоми нусхабардорӣ', 3000);
+    }
+}
+
+async function pasteColumnRequests(colId) {
+    closeAllColumnMenus();
+    let payload = null;
+    try {
+        const raw = localStorage.getItem(COLUMN_CLIPBOARD_KEY);
+        if (raw) payload = JSON.parse(raw);
+    } catch (e) { payload = null; }
+    
+    if (!payload || !payload.items || !payload.items.length) {
+        showToast('Clipboard холӣ аст. Аввал колонкаро Копировать кунед.', 3000);
+        return;
+    }
+    
+    if (!confirm(`Ба ин колонка ${payload.items.length} заявкаро вставит кардан?\n(Аз "${payload.source_column_title || 'колонка'}")`)) {
+        return;
+    }
+    
+    showToast(`Вставит кардани ${payload.items.length} заявка...`, 2000);
+    
+    try {
+        const res = await fetch('/api/requests-bulk-paste', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                column_id: colId,
+                board_id: currentBoardId,
+                items: payload.items
+            })
+        });
+        
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.error || 'Хатогии сервер');
+        }
+        
+        const result = await res.json();
+        await loadRequests();
+        renderKanbanBoard();
+        updateTotalCount();
+        showToast(`${result.count} заявка вставит шуд (дар боло)`, 2500);
+    } catch (e) {
+        console.error(e);
+        showToast('Хатогӣ ҳангоми вставит: ' + (e.message || ''), 3500);
+    }
+}
+
+function exportColumnExcel(colId) {
+    closeAllColumnMenus();
+    window.location.href = `/api/requests-column-export/${colId}`;
+    showToast('Экспорти колонка ба Excel...', 2000);
 }
 
 function updateTotalCount() { document.getElementById('totalRequestsCount').textContent = allRequests.length; }
