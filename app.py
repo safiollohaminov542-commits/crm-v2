@@ -1392,17 +1392,216 @@ def create_requests_board():
               session['user_id'], datetime.now().isoformat(), datetime.now().isoformat()))
         board_id = cursor.lastrowid
         
-        # Илова кардани колонкаҳои стандартӣ
-        default_columns = ['Нав', 'Дар кор', 'Анҷом', 'Бекор']
-        default_colors = ['#3b82f6', '#f59e0b', '#22c55e', '#ef4444']
-        for i, col in enumerate(default_columns):
+        # Гирифтани колонкаҳои стандартӣ аз ҷадвали танзимоти умумӣ
+        _ensure_default_columns_table(conn)
+        default_rows = conn.execute(
+            'SELECT title, color FROM requests_default_columns ORDER BY order_index ASC, id ASC'
+        ).fetchall()
+        
+        for i, row in enumerate(default_rows):
             conn.execute('''
                 INSERT INTO requests_columns (board_id, title, color, order_index, created_date)
                 VALUES (?, ?, ?, ?, ?)
-            ''', (board_id, col, default_colors[i], i, datetime.now().isoformat()))
+            ''', (board_id, row['title'], row['color'] or '#3b82f6', i, datetime.now().isoformat()))
         
         conn.commit()
         return jsonify({'success': True, 'id': board_id})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    finally:
+        conn.close()
+
+
+# ================ DEFAULT COLUMNS API ================
+
+DEFAULT_COLUMNS_INITIAL = [
+    ('Кофт',         '#3b82f6'),
+    ('Занг',         '#0ea5e9'),
+    ('Навист',       '#06b6d4'),
+    ('Рози не',      '#ef4444'),
+    ('Рози',         '#22c55e'),
+    ('Омад',         '#10b981'),
+    ('Шартнома',     '#8b5cf6'),
+    ('Дид',          '#a855f7'),
+    ('Гуфту шунид',  '#ec4899'),
+    ('Баёна',        '#f59e0b'),
+    ('Нахарид',      '#dc2626'),
+    ('Харид',        '#16a34a'),
+]
+
+
+def _ensure_default_columns_table(conn):
+    """Сохтан ва пур кардани ибтидоии ҷадвали колонкаҳои стандартӣ"""
+    conn.execute('''
+        CREATE TABLE IF NOT EXISTS requests_default_columns (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            color TEXT DEFAULT '#3b82f6',
+            order_index INTEGER DEFAULT 0,
+            created_date TEXT
+        )
+    ''')
+    # Агар ҷадвал холӣ бошад, бо қиматҳои ибтидоӣ пур кунем
+    cnt = conn.execute('SELECT COUNT(*) as c FROM requests_default_columns').fetchone()
+    if cnt and cnt['c'] == 0:
+        for i, (title, color) in enumerate(DEFAULT_COLUMNS_INITIAL):
+            conn.execute('''
+                INSERT INTO requests_default_columns (title, color, order_index, created_date)
+                VALUES (?, ?, ?, ?)
+            ''', (title, color, i, datetime.now().isoformat()))
+        conn.commit()
+
+
+@app.route('/api/requests-default-columns', methods=['GET'])
+@login_required
+def get_default_columns():
+    """Гирифтани рӯйхати колонкаҳои стандартӣ"""
+    conn = get_db()
+    try:
+        _ensure_default_columns_table(conn)
+        rows = conn.execute(
+            'SELECT * FROM requests_default_columns ORDER BY order_index ASC, id ASC'
+        ).fetchall()
+        return jsonify([dict(r) for r in rows])
+    finally:
+        conn.close()
+
+
+@app.route('/api/requests-default-columns', methods=['POST'])
+@login_required
+def create_default_column():
+    """Илова кардани колонкаи стандартии нав (танҳо админ)"""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'error': 'Танҳо админ метавонад'}), 403
+    
+    data = request.json or {}
+    title = (data.get('title') or '').strip()
+    color = data.get('color') or '#3b82f6'
+    
+    if not title:
+        return jsonify({'success': False, 'error': 'Ном холӣ аст'}), 400
+    
+    conn = get_db()
+    try:
+        _ensure_default_columns_table(conn)
+        max_row = conn.execute(
+            'SELECT MAX(order_index) as m FROM requests_default_columns'
+        ).fetchone()
+        next_order = (max_row['m'] if max_row and max_row['m'] is not None else -1) + 1
+        
+        cursor = conn.execute('''
+            INSERT INTO requests_default_columns (title, color, order_index, created_date)
+            VALUES (?, ?, ?, ?)
+        ''', (title, color, next_order, datetime.now().isoformat()))
+        conn.commit()
+        return jsonify({'success': True, 'id': cursor.lastrowid})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    finally:
+        conn.close()
+
+
+@app.route('/api/requests-default-columns/<int:col_id>', methods=['PUT'])
+@login_required
+def update_default_column(col_id):
+    """Тағйир додани колонкаи стандартӣ (танҳо админ)"""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'error': 'Танҳо админ метавонад'}), 403
+    
+    data = request.json or {}
+    conn = get_db()
+    try:
+        _ensure_default_columns_table(conn)
+        existing = conn.execute(
+            'SELECT * FROM requests_default_columns WHERE id = ?', (col_id,)
+        ).fetchone()
+        if not existing:
+            return jsonify({'success': False, 'error': 'Не найден'}), 404
+        
+        new_title = data.get('title', existing['title'])
+        new_color = data.get('color', existing['color'])
+        new_order = data.get('order_index', existing['order_index'])
+        
+        conn.execute('''
+            UPDATE requests_default_columns 
+            SET title = ?, color = ?, order_index = ?
+            WHERE id = ?
+        ''', (new_title, new_color, new_order, col_id))
+        conn.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    finally:
+        conn.close()
+
+
+@app.route('/api/requests-default-columns/<int:col_id>', methods=['DELETE'])
+@login_required
+def delete_default_column(col_id):
+    """Нест кардани колонкаи стандартӣ (танҳо админ)"""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'error': 'Танҳо админ метавонад'}), 403
+    
+    conn = get_db()
+    try:
+        _ensure_default_columns_table(conn)
+        conn.execute('DELETE FROM requests_default_columns WHERE id = ?', (col_id,))
+        conn.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    finally:
+        conn.close()
+
+
+@app.route('/api/requests-default-columns/reorder', methods=['POST'])
+@login_required
+def reorder_default_columns():
+    """Сабт намудани тартиби нави колонкаҳои стандартӣ (танҳо админ)
+    Воридшавии: { ids: [id1, id2, ...] } - ба тартиби нав
+    """
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'error': 'Танҳо админ метавонад'}), 403
+    
+    data = request.json or {}
+    ids = data.get('ids', [])
+    if not isinstance(ids, list):
+        return jsonify({'success': False, 'error': 'ids бояд list бошад'}), 400
+    
+    conn = get_db()
+    try:
+        _ensure_default_columns_table(conn)
+        for i, cid in enumerate(ids):
+            conn.execute(
+                'UPDATE requests_default_columns SET order_index = ? WHERE id = ?',
+                (i, cid)
+            )
+        conn.commit()
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    finally:
+        conn.close()
+
+
+@app.route('/api/requests-default-columns/reset', methods=['POST'])
+@login_required
+def reset_default_columns():
+    """Бозсозӣ ба қиматҳои ибтидоӣ (танҳо админ)"""
+    if session.get('role') != 'admin':
+        return jsonify({'success': False, 'error': 'Танҳо админ метавонад'}), 403
+    
+    conn = get_db()
+    try:
+        _ensure_default_columns_table(conn)
+        conn.execute('DELETE FROM requests_default_columns')
+        for i, (title, color) in enumerate(DEFAULT_COLUMNS_INITIAL):
+            conn.execute('''
+                INSERT INTO requests_default_columns (title, color, order_index, created_date)
+                VALUES (?, ?, ?, ?)
+            ''', (title, color, i, datetime.now().isoformat()))
+        conn.commit()
+        return jsonify({'success': True})
     except Exception as e:
         return jsonify({'success': False, 'error': str(e)}), 400
     finally:
@@ -1817,6 +2016,166 @@ def upload_request_file():
         'path': f'/uploads/requests/{subfolder}/{safe_filename}',
         'type': file_type
     })
+
+@app.route('/api/requests-bulk-paste', methods=['POST'])
+@login_required
+def bulk_paste_requests():
+    """Илова кардани якчанд заявка ба колонкаи мавҷуда дар якҷоягӣ (paste)
+    Заявкаҳои нав дар КИСМАТИ БОЛОИ колонка гузошта мешаванд (order_index пасттарин).
+    """
+    data = request.json
+    column_id = data.get('column_id')
+    board_id = data.get('board_id')
+    items = data.get('items', [])
+    
+    if not column_id or not board_id or not items:
+        return jsonify({'success': False, 'error': 'Маълумоти нокифоя'}), 400
+    
+    conn = get_db()
+    try:
+        # Гирифтани минимум order_index дар ин колонка
+        min_order_row = conn.execute(
+            'SELECT MIN(order_index) as min_order FROM requests_items WHERE column_id = ?',
+            (column_id,)
+        ).fetchone()
+        min_order = min_order_row['min_order']
+        if min_order is None:
+            min_order = 0
+        
+        # Заявкаҳои нав аз min_order - len(items) сар мешаванд
+        # то ҳамаашон болои ҳама бошанд
+        start_order = min_order - len(items)
+        
+        new_ids = []
+        now_iso = datetime.now().isoformat()
+        
+        for i, item in enumerate(items):
+            # Иҷрокунанда - агар executor_id мавҷуд бошад, номашро гирем
+            executor_id = item.get('executor_id')
+            executor_name = item.get('executor_name', '') or ''
+            if executor_id and not executor_name:
+                user = conn.execute('SELECT full_name FROM users WHERE id = ?', (executor_id,)).fetchone()
+                if user:
+                    executor_name = user['full_name']
+            
+            files_value = item.get('files', [])
+            # Агар files пешакӣ JSON-string бошад, мехонем
+            if isinstance(files_value, str):
+                try:
+                    files_value = json.loads(files_value)
+                except Exception:
+                    files_value = []
+            
+            cursor = conn.execute('''
+                INSERT INTO requests_items (
+                    column_id, board_id, property_type, address, area, rooms, windows,
+                    floor, total_floors, total_price, price_per_m2, phone, client_name,
+                    comment, author_id, author_name, executor_id, executor_name, files,
+                    order_index, created_date, updated_date
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (
+                column_id,
+                board_id,
+                item.get('property_type', ''),
+                item.get('address', ''),
+                item.get('area', 0),
+                item.get('rooms', 0),
+                item.get('windows', 0),
+                item.get('floor', 0),
+                item.get('total_floors', 0),
+                item.get('total_price', 0),
+                item.get('price_per_m2', 0),
+                item.get('phone', ''),
+                item.get('client_name', ''),
+                item.get('comment', '') or '',
+                session['user_id'],
+                session['user_name'],
+                executor_id,
+                executor_name,
+                json.dumps(files_value),
+                start_order + i,
+                now_iso,
+                now_iso
+            ))
+            new_ids.append(cursor.lastrowid)
+        
+        conn.commit()
+        return jsonify({'success': True, 'count': len(new_ids), 'ids': new_ids})
+    except Exception as e:
+        print(f"Error bulk_paste_requests: {e}")
+        return jsonify({'success': False, 'error': str(e)}), 400
+    finally:
+        conn.close()
+
+
+@app.route('/api/requests-column-export/<int:column_id>', methods=['GET'])
+@login_required
+def export_single_column_excel(column_id):
+    """Экспорти заявкаҳои як колонка ба Excel"""
+    conn = get_db()
+    col = conn.execute('SELECT * FROM requests_columns WHERE id = ?', (column_id,)).fetchone()
+    if not col:
+        conn.close()
+        return jsonify({'error': 'Колонка не найдена'}), 404
+    
+    query = '''
+        SELECT r.*, u.full_name as author_name_x, u2.full_name as executor_name_x, c.title as column_title
+        FROM requests_items r
+        LEFT JOIN users u ON r.author_id = u.id
+        LEFT JOIN users u2 ON r.executor_id = u2.id
+        LEFT JOIN requests_columns c ON r.column_id = c.id
+        WHERE r.column_id = ?
+        ORDER BY r.order_index ASC, r.created_date DESC
+    '''
+    requests_rows = conn.execute(query, (column_id,)).fetchall()
+    conn.close()
+    
+    data = []
+    for req in requests_rows:
+        data.append({
+            'ID': req['id'],
+            'Колонка': req['column_title'],
+            'Клиент': req['client_name'],
+            'Телефон': req['phone'],
+            'Намуди амвол': req['property_type'],
+            'Суроға': req['address'],
+            'Масоҳат (м²)': req['area'],
+            'Ҳуҷраҳо': req['rooms'],
+            'Тирезаҳо': req['windows'],
+            'Ошёна': req['floor'],
+            'Ошёнаҳои бино': req['total_floors'],
+            'Нархи умумӣ': req['total_price'],
+            'Нархи як м²': req['price_per_m2'],
+            'Автор': req['author_name_x'] or '',
+            'Иҷрокунанда': req['executor_name_x'] or '',
+            'Шарҳ': req['comment'] or '',
+            'Санаи эҷод': req['created_date']
+        })
+    
+    df = pd.DataFrame(data)
+    output = BytesIO()
+    with pd.ExcelWriter(output, engine='openpyxl') as writer:
+        sheet_name = (col['title'] or 'Колонка')[:30]
+        df.to_excel(writer, sheet_name=sheet_name, index=False)
+        worksheet = writer.sheets[sheet_name]
+        for column in worksheet.columns:
+            max_length = 0
+            col_letter = column[0].column_letter
+            for cell in column:
+                try:
+                    if len(str(cell.value)) > max_length:
+                        max_length = len(str(cell.value))
+                except:
+                    pass
+            worksheet.column_dimensions[col_letter].width = min(max_length + 2, 50)
+    
+    output.seek(0)
+    safe_title = "".join(c for c in (col['title'] or 'column') if c.isalnum() or c in (' ', '_', '-')).strip()
+    return send_file(output,
+                    download_name=f'column_{safe_title}_{datetime.now().strftime("%Y%m%d_%H%M%S")}.xlsx',
+                    as_attachment=True,
+                    mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
 
 @app.route('/api/requests-export/excel', methods=['GET'])
 @login_required
